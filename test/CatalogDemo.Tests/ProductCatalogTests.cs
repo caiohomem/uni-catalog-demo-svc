@@ -36,4 +36,13 @@ public class ProductCatalogTests
 
         Assert.DoesNotContain(visible, p => p.Id == outOfStock.Id);
     }
+
+    [Fact]
+    public void Create_WithNegativePrice_Throws()
+    {
+        var catalog = new ProductCatalog();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            catalog.Create("Invalid", Category.Electronics, -1m, 1));
+    }
 }

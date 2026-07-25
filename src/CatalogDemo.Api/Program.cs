@@ -4,6 +4,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton<ProductCatalog>();
+builder.Services.AddSingleton<PriceValidator>();
 
 var app = builder.Build();
 
@@ -21,8 +22,22 @@ api.MapGet("/", (ProductCatalog catalog) => catalog.ListVisible());
 api.MapGet("/{id:guid}", (Guid id, ProductCatalog catalog) =>
     catalog.Get(id) is { } product ? Results.Ok(product) : Results.NotFound());
 
-api.MapPost("/", (CreateProductRequest request, ProductCatalog catalog) =>
+api.MapPost("/", (CreateProductRequest request, ProductCatalog catalog, PriceValidator priceValidator, ILoggerFactory loggerFactory, HttpContext httpContext) =>
 {
+    var validation = priceValidator.Validate(request.Price);
+    if (!validation.IsValid)
+    {
+        var logger = loggerFactory.CreateLogger("ProductValidation");
+        var correlationId = httpContext.Request.Headers["X-Correlation-Id"].ToString();
+        logger.LogWarning("Product creation rejected due to invalid price. CorrelationId: {CorrelationId}, Price: {Price}", correlationId, request.Price);
+
+        var error = new V1ErrorResponse(
+            Guid.NewGuid().ToString("N"),
+            [new V1Error("PRICE_NEGATIVE", PriceValidator.NegativePriceMessage, 0, new Dictionary<string, string> { ["field"] = validation.Field ?? "Price" })]);
+
+        return Results.BadRequest(error);
+    }
+
     var product = catalog.Create(request.Name, request.Category, request.Price, request.StockQuantity);
     return Results.Created($"/api/products/{product.Id}", product);
 });
@@ -50,3 +65,5 @@ app.Run();
 
 internal sealed record CreateProductRequest(string Name, CatalogDemo.Api.Models.Category Category, decimal Price, int StockQuantity);
 internal sealed record ApplyDiscountRequest(decimal Rate);
+internal sealed record V1ErrorResponse(string OperationId, IReadOnlyList<V1Error> Errors);
+internal sealed record V1Error(string Code, string Message, int Type, IReadOnlyDictionary<string, string>? Properties = null);
