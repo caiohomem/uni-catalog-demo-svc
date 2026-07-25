@@ -12,9 +12,15 @@ public sealed class ProductCatalog
     public const decimal MaxDiscountRate = 0.20m;
 
     private readonly Dictionary<Guid, Product> _products = new();
+    private readonly PriceValidator _priceValidator;
 
-    public ProductCatalog()
+    public ProductCatalog() : this(new PriceValidator())
     {
+    }
+
+    public ProductCatalog(PriceValidator priceValidator)
+    {
+        _priceValidator = priceValidator;
         Seed();
     }
 
@@ -25,6 +31,12 @@ public sealed class ProductCatalog
 
     public Product Create(string name, Category category, decimal price, int stockQuantity)
     {
+        var validation = _priceValidator.Validate(price);
+        if (!validation.IsValid)
+        {
+            throw new ArgumentOutOfRangeException(nameof(price), price, validation.Message);
+        }
+
         var product = new Product
         {
             Id = Guid.NewGuid(),
