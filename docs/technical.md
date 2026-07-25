@@ -1,11 +1,32 @@
 # Catálogo de Produtos — Documentação Técnica
 
+- **Repositório**: [caiohomem/uni-catalog-demo-svc](https://github.com/caiohomem/uni-catalog-demo-svc)
+- **Branch**: `main`
+
 ## Arquitetura
 
 Serviço único ASP.NET Core Minimal API (`net10.0`), sem persistência externa
 nesta versão — o catálogo vive em memória (`ProductCatalog`, singleton),
 reiniciado com dados de seed a cada arranque. Não há autenticação nesta
 versão de demonstração.
+
+## Dependências
+
+`src/CatalogDemo.Api/CatalogDemo.Api.csproj`:
+
+| Pacote                          | Versão   |
+|----------------------------------|----------|
+| Microsoft.AspNetCore.OpenApi     | 10.0.2   |
+
+`test/CatalogDemo.Tests/CatalogDemo.Tests.csproj`:
+
+| Pacote                          | Versão   |
+|----------------------------------|----------|
+| Microsoft.AspNetCore.Mvc.Testing | 10.0.2   |
+| Microsoft.NET.Test.Sdk           | 17.14.1  |
+| xunit                            | 2.9.3    |
+| xunit.runner.visualstudio        | 3.1.4    |
+| coverlet.collector               | 6.0.4    |
 
 ```
 src/CatalogDemo.Api/
