@@ -1,0 +1,52 @@
+using CatalogDemo.Api.Services;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOpenApi();
+builder.Services.AddSingleton<ProductCatalog>();
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseHttpsRedirection();
+
+var api = app.MapGroup("/api/products");
+
+api.MapGet("/", (ProductCatalog catalog) => catalog.ListVisible());
+
+api.MapGet("/{id:guid}", (Guid id, ProductCatalog catalog) =>
+    catalog.Get(id) is { } product ? Results.Ok(product) : Results.NotFound());
+
+api.MapPost("/", (CreateProductRequest request, ProductCatalog catalog) =>
+{
+    var product = catalog.Create(request.Name, request.Category, request.Price, request.StockQuantity);
+    return Results.Created($"/api/products/{product.Id}", product);
+});
+
+api.MapPost("/{id:guid}/discount", (Guid id, ApplyDiscountRequest request, ProductCatalog catalog) =>
+{
+    var product = catalog.Get(id);
+    if (product is null)
+    {
+        return Results.NotFound();
+    }
+
+    try
+    {
+        var discountedPrice = catalog.ApplyDiscount(product, request.Rate);
+        return Results.Ok(new { product.Id, OriginalPrice = product.Price, DiscountedPrice = discountedPrice });
+    }
+    catch (ArgumentOutOfRangeException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.Run();
+
+internal sealed record CreateProductRequest(string Name, CatalogDemo.Api.Models.Category Category, decimal Price, int StockQuantity);
+internal sealed record ApplyDiscountRequest(decimal Rate);

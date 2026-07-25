@@ -1,0 +1,39 @@
+using CatalogDemo.Api.Models;
+using CatalogDemo.Api.Services;
+
+namespace CatalogDemo.Tests;
+
+public class ProductCatalogTests
+{
+    [Fact]
+    public void ApplyDiscount_AtMaxRate_Succeeds()
+    {
+        var catalog = new ProductCatalog();
+        var product = catalog.Create("Test", Category.Electronics, 100m, 5);
+
+        var price = catalog.ApplyDiscount(product, ProductCatalog.MaxDiscountRate);
+
+        Assert.Equal(80m, price);
+    }
+
+    [Fact]
+    public void ApplyDiscount_AboveMaxRate_Throws()
+    {
+        var catalog = new ProductCatalog();
+        var product = catalog.Create("Test", Category.Electronics, 100m, 5);
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => catalog.ApplyDiscount(product, ProductCatalog.MaxDiscountRate + 0.01m));
+    }
+
+    [Fact]
+    public void ListVisible_ExcludesOutOfStockProducts()
+    {
+        var catalog = new ProductCatalog();
+        var outOfStock = catalog.Create("No Stock", Category.Groceries, 5m, 0);
+
+        var visible = catalog.ListVisible();
+
+        Assert.DoesNotContain(visible, p => p.Id == outOfStock.Id);
+    }
+}
