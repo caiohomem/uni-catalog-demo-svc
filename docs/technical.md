@@ -14,7 +14,8 @@ src/CatalogDemo.Api/
 │   ├── Product.cs
 │   └── Category.cs
 └── Services/
-    └── ProductCatalog.cs   # regras de negócio + estado em memória
+    ├── ProductCatalog.cs   # regras de negócio + estado em memória
+    └── PriceValidator.cs   # validação de preço (price >= 0)
 ```
 
 ## Modelo de dados
@@ -43,7 +44,33 @@ src/CatalogDemo.Api/
 calculado (`OriginalPrice`, `DiscountedPrice`) para o chamador decidir o que
 fazer com ele. Taxas fora do intervalo permitido devolvem `400 Bad Request`.
 
+## Validação de preço
+
+`POST /api/products` valida `price` no servidor via `PriceValidator` antes de
+criar o produto (`ProductCatalog.Create` também aplica a mesma validação,
+lançando `ArgumentOutOfRangeException` se chamado diretamente). Um preço
+negativo devolve `400 Bad Request` com um corpo `V1ErrorResponse`:
+
+```json
+{
+  "operationId": "a1b2c3d4e5f6...",
+  "errors": [
+    {
+      "code": "PRICE_NEGATIVE",
+      "message": "preço não pode ser negativo",
+      "type": 0,
+      "properties": { "field": "Price" }
+    }
+  ]
+}
+```
+
+A rejeição é registada em log com o preço recebido e o `X-Correlation-Id` do
+pedido, quando presente.
+
 ## Testes
 
-`test/CatalogDemo.Tests` cobre a regra de desconto máximo e a exclusão de
-produtos sem stock da listagem pública (`ProductCatalogTests.cs`).
+`test/CatalogDemo.Tests` cobre: a regra de desconto máximo, a exclusão de
+produtos sem stock da listagem pública (`ProductCatalogTests.cs`), a
+validação de preço isoladamente (`PriceValidatorTests.cs`) e o contrato HTTP
+completo do endpoint de criação (`ApiIntegrationTests.cs`).

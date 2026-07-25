@@ -22,12 +22,17 @@ marketing em campanhas pontuais).
 - **Produtos inativos**: um produto marcado como inativo (`IsActive = false`)
   nunca aparece no catálogo público, independentemente do stock.
 
+- **Preço não pode ser negativo**: a criação de produto rejeita `price < 0`
+  com um erro claro e legível, identificando o campo em causa. Não é permitido
+  criar um produto com preço negativo em nenhuma circunstância.
+
 ## Casos de uso
 
 1. **Consultar catálogo** — qualquer utilizador pode listar os produtos
    disponíveis via `GET /api/products`.
 2. **Criar produto** — a equipa de operações cria produtos via `POST
-   /api/products`, indicando nome, categoria, preço e stock inicial.
+   /api/products`, indicando nome, categoria, preço e stock inicial. Um preço
+   negativo é rejeitado com `400 Bad Request` antes de qualquer escrita.
 3. **Aplicar desconto promocional** — a equipa de marketing aplica um
    desconto pontual a um produto via `POST /api/products/{id}/discount`,
    respeitando o limite máximo de 30%.
