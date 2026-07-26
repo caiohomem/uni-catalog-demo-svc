@@ -69,8 +69,15 @@ fazer com ele. Taxas fora do intervalo permitido devolvem `400 Bad Request`.
 
 `POST /api/products` valida `price` no servidor via `PriceValidator` antes de
 criar o produto (`ProductCatalog.Create` também aplica a mesma validação,
-lançando `ArgumentOutOfRangeException` se chamado diretamente). Um preço
-negativo devolve `400 Bad Request` com um corpo `V1ErrorResponse`:
+lançando `ArgumentOutOfRangeException` se chamado diretamente).
+
+Regra de contrato para `POST /api/products`:
+- `price` deve ser maior ou igual a zero.
+- Quando `price < 0`, a API devolve `400 Bad Request` com `V1ErrorResponse`
+  e erro com `code = PRICE_NEGATIVE`, `properties.field = Price` e mensagem
+  canónica `Preco nao pode ser negativo`.
+
+Exemplo:
 
 ```json
 {
@@ -78,7 +85,7 @@ negativo devolve `400 Bad Request` com um corpo `V1ErrorResponse`:
   "errors": [
     {
       "code": "PRICE_NEGATIVE",
-      "message": "preço não pode ser negativo",
+      "message": "Preco nao pode ser negativo",
       "type": 0,
       "properties": { "field": "Price" }
     }
