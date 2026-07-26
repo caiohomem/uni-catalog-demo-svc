@@ -25,10 +25,18 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(json.TryGetProperty("operationId", out var operationId));
+        Assert.False(string.IsNullOrWhiteSpace(operationId.GetString()));
+
         Assert.True(json.TryGetProperty("errors", out var errors));
         Assert.True(errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0);
-        var message = errors[0].GetProperty("message").GetString();
-        Assert.Contains(PriceValidator.NegativePriceMessage, message);
+
+        var firstError = errors[0];
+        Assert.Equal("PRICE_NEGATIVE", firstError.GetProperty("code").GetString());
+        Assert.Equal("Preco nao pode ser negativo", firstError.GetProperty("message").GetString());
+
+        var properties = firstError.GetProperty("properties");
+        Assert.Equal("Price", properties.GetProperty("field").GetString());
     }
 
     [Theory]
