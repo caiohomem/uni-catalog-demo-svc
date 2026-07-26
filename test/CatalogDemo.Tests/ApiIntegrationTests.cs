@@ -54,4 +54,79 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         var getResponse = await client.GetAsync($"/api/products/{id}");
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
     }
+
+    [Fact]
+    public async Task GetProducts_DefaultLimitAndPaging()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/products/");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, json.GetProperty("offset").GetInt32());
+        Assert.Equal(10, json.GetProperty("limit").GetInt32());
+        Assert.True(json.TryGetProperty("hasMore", out _));
+        Assert.True(json.TryGetProperty("items", out var items));
+        Assert.Equal(JsonValueKind.Array, items.ValueKind);
+    }
+
+    [Fact]
+    public async Task GetProducts_WithOffsetAndLimit_ReturnsCorrectPage()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/products/?offset=1&limit=3");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, json.GetProperty("offset").GetInt32());
+        Assert.Equal(3, json.GetProperty("limit").GetInt32());
+        Assert.Equal(3, json.GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task GetProducts_OffsetBeyondEnd_ReturnsEmptyAndHasMoreFalse()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/api/products/?offset=999&limit=5");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(0, json.GetProperty("items").GetArrayLength());
+        Assert.False(json.GetProperty("hasMore").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("/api/products/?limit=0")]
+    [InlineData("/api/products/?limit=-1")]
+    [InlineData("/api/products/?offset=-1")]
+    [InlineData("/api/products/?limit=abc")]
+    public async Task GetProducts_InvalidParams_ReturnsV1ErrorResponse(string path)
+    {
+        using var client = _factory.CreateClient();
+
+        var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("X-Correlation-Id", "corr-123");
+        var response = await client.SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(json.TryGetProperty("errors", out var errors));
+        Assert.True(errors.GetArrayLength() > 0);
+    }
+
+    [Fact]
+    public async Task OpenApi_ResponseMatchesSchema()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/openapi/v1.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var get = json.GetProperty("paths").GetProperty("/api/products/").GetProperty("get");
+        Assert.True(get.TryGetProperty("parameters", out _));
+    }
 }

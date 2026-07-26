@@ -17,7 +17,28 @@ app.UseHttpsRedirection();
 
 var api = app.MapGroup("/api/products");
 
-api.MapGet("/", (ProductCatalog catalog) => catalog.ListVisible());
+api.MapGet("/", (int? offset, int? limit, ProductCatalog catalog, ILoggerFactory loggerFactory, HttpContext httpContext) =>
+{
+    try
+    {
+        return Results.Ok(catalog.ListVisible(offset, limit));
+    }
+    catch (ArgumentOutOfRangeException ex)
+    {
+        var logger = loggerFactory.CreateLogger("ProductValidation");
+        var correlationId = httpContext.Request.Headers["X-Correlation-Id"].ToString();
+        logger.LogWarning("Product listing rejected due to invalid paging. CorrelationId: {CorrelationId}, Offset: {Offset}, Limit: {Limit}", correlationId, offset, limit);
+
+        var field = ex.ParamName is "offset" ? "offset" : "limit";
+        var code = ex.ParamName is "offset" ? "PAGING_OFFSET_INVALID" : "PAGING_LIMIT_INVALID";
+
+        var error = new V1ErrorResponse(
+            Guid.NewGuid().ToString("N"),
+            [new V1Error(code, ex.Message, 0, new Dictionary<string, string> { ["field"] = field })]);
+
+        return Results.BadRequest(error);
+    }
+});
 
 api.MapGet("/{id:guid}", (Guid id, ProductCatalog catalog) =>
     catalog.Get(id) is { } product ? Results.Ok(product) : Results.NotFound());
