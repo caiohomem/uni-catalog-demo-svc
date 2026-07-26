@@ -16,19 +16,25 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
-    public async Task PostProduct_NegativePrice_ReturnsBadRequestWithReadableMessage()
+    public async Task PostProduct_NegativePrice_ReturnsBadRequestWithV1ErrorResponse()
     {
         using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Correlation-Id", "corr-123");
         var payload = new { name = "Invalid", category = 0, price = -1m, stockQuantity = 1 };
 
         var response = await client.PostAsJsonAsync("/api/products/", payload);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.True(json.TryGetProperty("operationId", out _));
         Assert.True(json.TryGetProperty("errors", out var errors));
-        Assert.True(errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0);
-        var message = errors[0].GetProperty("message").GetString();
-        Assert.Contains(PriceValidator.NegativePriceMessage, message);
+        Assert.Equal(JsonValueKind.Array, errors.ValueKind);
+        Assert.Equal(1, errors.GetArrayLength());
+
+        var error = errors[0];
+        Assert.Equal("PRICE_NEGATIVE", error.GetProperty("code").GetString());
+        Assert.Equal(PriceValidator.NegativePriceMessage, error.GetProperty("message").GetString());
+        Assert.Equal("Price", error.GetProperty("properties").GetProperty("field").GetString());
     }
 
     [Theory]

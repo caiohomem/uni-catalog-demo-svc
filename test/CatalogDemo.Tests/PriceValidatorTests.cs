@@ -12,8 +12,9 @@ public class PriceValidatorTests
         var result = validator.Validate(-1m);
 
         Assert.False(result.IsValid);
+        Assert.Equal("PRICE_NEGATIVE", result.Code);
         Assert.Equal("Price", result.Field);
-        Assert.Equal(PriceValidator.NegativePriceMessage, result.Message);
+        Assert.Equal("Preco nao pode ser negativo", result.Message);
     }
 
     [Theory]
@@ -26,5 +27,8 @@ public class PriceValidatorTests
         var result = validator.Validate(price);
 
         Assert.True(result.IsValid);
+        Assert.Null(result.Code);
+        Assert.Null(result.Field);
+        Assert.Null(result.Message);
     }
 }
