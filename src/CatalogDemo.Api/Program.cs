@@ -38,7 +38,20 @@ api.MapPost("/", (CreateProductRequest request, ProductCatalog catalog, PriceVal
         return Results.BadRequest(error);
     }
 
-    var product = catalog.Create(request.Name, request.Category, request.Price, request.StockQuantity);
+    if (request.TaxPercentage.HasValue && (request.TaxPercentage <= 0 || request.TaxPercentage > 100))
+    {
+        var logger = loggerFactory.CreateLogger("ProductValidation");
+        var correlationId = httpContext.Request.Headers["X-Correlation-Id"].ToString();
+        logger.LogWarning("Product creation rejected due to invalid tax percentage. CorrelationId: {CorrelationId}, TaxPercentage: {TaxPercentage}", correlationId, request.TaxPercentage);
+
+        var error = new V1ErrorResponse(
+            Guid.NewGuid().ToString("N"),
+            [new V1Error("TAX_PERCENTAGE_INVALID", "tax percentage must be greater than 0 and less than or equal to 100", 0, new Dictionary<string, string> { ["field"] = "TaxPercentage" })]);
+
+        return Results.BadRequest(error);
+    }
+
+    var product = catalog.Create(request.Name, request.Category, request.Price, request.StockQuantity, request.TaxPercentage);
     return Results.Created($"/api/products/{product.Id}", product);
 });
 
@@ -63,7 +76,7 @@ api.MapPost("/{id:guid}/discount", (Guid id, ApplyDiscountRequest request, Produ
 
 app.Run();
 
-internal sealed record CreateProductRequest(string Name, CatalogDemo.Api.Models.Category Category, decimal Price, int StockQuantity);
+internal sealed record CreateProductRequest(string Name, CatalogDemo.Api.Models.Category Category, decimal Price, int StockQuantity, decimal? TaxPercentage);
 internal sealed record ApplyDiscountRequest(decimal Rate);
 internal sealed record V1ErrorResponse(string OperationId, IReadOnlyList<V1Error> Errors);
 internal sealed record V1Error(string Code, string Message, int Type, IReadOnlyDictionary<string, string>? Properties = null);

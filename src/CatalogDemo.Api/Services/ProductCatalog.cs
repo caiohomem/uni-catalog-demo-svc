@@ -29,12 +29,17 @@ public sealed class ProductCatalog
 
     public Product? Get(Guid id) => _products.GetValueOrDefault(id);
 
-    public Product Create(string name, Category category, decimal price, int stockQuantity)
+    public Product Create(string name, Category category, decimal price, int stockQuantity, decimal? taxPercentage = null)
     {
         var validation = _priceValidator.Validate(price);
         if (!validation.IsValid)
         {
             throw new ArgumentOutOfRangeException(nameof(price), price, validation.Message);
+        }
+
+        if (taxPercentage.HasValue && (taxPercentage <= 0 || taxPercentage > 100))
+        {
+            throw new ArgumentOutOfRangeException(nameof(taxPercentage), taxPercentage, "Tax percentage must be greater than 0 and less than or equal to 100.");
         }
 
         var product = new Product
@@ -43,6 +48,7 @@ public sealed class ProductCatalog
             Name = name,
             Category = category,
             Price = price,
+            TaxPercentage = taxPercentage,
             StockQuantity = stockQuantity,
             IsActive = true,
         };

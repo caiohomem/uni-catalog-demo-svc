@@ -45,4 +45,29 @@ public class ProductCatalogTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             catalog.Create("Invalid", Category.Electronics, -1m, 1));
     }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(100.0001)]
+    public void Create_WithInvalidTaxPercentage_Throws(decimal taxPercentage)
+    {
+        var catalog = new ProductCatalog();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            catalog.Create("Invalid Tax", Category.Electronics, 10m, 1, taxPercentage));
+    }
+
+    [Theory]
+    [InlineData(0.0001)]
+    [InlineData(50)]
+    [InlineData(100)]
+    public void Create_WithValidTaxPercentage_Succeeds(decimal taxPercentage)
+    {
+        var catalog = new ProductCatalog();
+
+        var product = catalog.Create("Valid Tax", Category.Electronics, 10m, 1, taxPercentage);
+
+        Assert.Equal(taxPercentage, product.TaxPercentage);
+    }
 }

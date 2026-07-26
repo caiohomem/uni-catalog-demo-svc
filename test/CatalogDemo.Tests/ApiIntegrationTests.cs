@@ -48,4 +48,41 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         var getResponse = await client.GetAsync($"/api/products/{id}");
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
     }
+
+    [Fact]
+    public async Task PostProduct_WithValidTaxPercentage_PersistsAndReturnsTaxPercentage()
+    {
+        using var client = _factory.CreateClient();
+        var payload = new { name = "Taxed", category = 0, price = 10m, stockQuantity = 2, taxPercentage = 17.5m };
+
+        var response = await client.PostAsJsonAsync("/api/products/", payload);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var id = created.GetProperty("id").GetGuid();
+        Assert.Equal(17.5m, created.GetProperty("taxPercentage").GetDecimal());
+
+        var getResponse = await client.GetAsync($"/api/products/{id}");
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+        var fetched = await getResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(17.5m, fetched.GetProperty("taxPercentage").GetDecimal());
+    }
+
+    [Fact]
+    public async Task PostProduct_WithZeroTaxPercentage_ReturnsBadRequestWithTaxFieldError()
+    {
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Correlation-Id", "test-correlation-id");
+        var payload = new { name = "Invalid Tax", category = 0, price = 10m, stockQuantity = 2, taxPercentage = 0m };
+
+        var response = await client.PostAsJsonAsync("/api/products/", payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var errors = json.GetProperty("errors");
+        Assert.True(errors.GetArrayLength() > 0);
+        var first = errors[0];
+        Assert.Equal("TAX_PERCENTAGE_INVALID", first.GetProperty("code").GetString());
+        Assert.Equal("TaxPercentage", first.GetProperty("properties").GetProperty("field").GetString());
+    }
 }
