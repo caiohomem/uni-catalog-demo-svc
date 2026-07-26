@@ -16,7 +16,7 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
-    public async Task PostProduct_NegativePrice_ReturnsBadRequestWithReadableMessage()
+    public async Task PostCreateProduct_NegativePrice_Returns400AndV1ErrorResponse()
     {
         using var client = _factory.CreateClient();
         var payload = new { name = "Invalid", category = 0, price = -1m, stockQuantity = 1 };
@@ -27,8 +27,12 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.True(json.TryGetProperty("errors", out var errors));
         Assert.True(errors.ValueKind == JsonValueKind.Array && errors.GetArrayLength() > 0);
-        var message = errors[0].GetProperty("message").GetString();
-        Assert.Contains(PriceValidator.NegativePriceMessage, message);
+
+        var error = errors[0];
+        Assert.Equal(PriceValidator.NegativePriceCode, error.GetProperty("code").GetString());
+        Assert.Equal(PriceValidator.NegativePriceMessage, error.GetProperty("message").GetString());
+        var properties = error.GetProperty("properties");
+        Assert.Equal("Price", properties.GetProperty("field").GetString());
     }
 
     [Theory]
