@@ -29,18 +29,28 @@ api.MapPost("/", (CreateProductRequest request, ProductCatalog catalog, PriceVal
     {
         var logger = loggerFactory.CreateLogger("ProductValidation");
         var correlationId = httpContext.Request.Headers["X-Correlation-Id"].ToString();
-        logger.LogWarning("Product creation rejected due to invalid price. CorrelationId: {CorrelationId}, Price: {Price}", correlationId, request.Price);
+        logger.LogWarning(
+            "Product creation rejected due to invalid price. CorrelationId: {CorrelationId}, Price: {Price}",
+            correlationId,
+            request.Price);
 
         var error = new V1ErrorResponse(
             Guid.NewGuid().ToString("N"),
-            [new V1Error("PRICE_NEGATIVE", PriceValidator.NegativePriceMessage, 0, new Dictionary<string, string> { ["field"] = validation.Field ?? "Price" })]);
+            [new V1Error(
+                validation.Code ?? PriceValidator.NegativePriceCode,
+                validation.Message ?? PriceValidator.NegativePriceMessage,
+                0,
+                new Dictionary<string, string> { ["field"] = validation.Field ?? "Price" })]);
 
         return Results.BadRequest(error);
     }
 
     var product = catalog.Create(request.Name, request.Category, request.Price, request.StockQuantity);
     return Results.Created($"/api/products/{product.Id}", product);
-});
+})
+.Produces(201)
+.Produces<V1ErrorResponse>(400)
+.WithOpenApi();
 
 api.MapPost("/{id:guid}/discount", (Guid id, ApplyDiscountRequest request, ProductCatalog catalog) =>
 {
