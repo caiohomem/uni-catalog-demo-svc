@@ -13,6 +13,7 @@ public class PriceValidatorTests
 
         Assert.False(result.IsValid);
         Assert.Equal("Price", result.Field);
+        Assert.Equal(PriceValidator.NegativePriceCode, result.Code);
         Assert.Equal(PriceValidator.NegativePriceMessage, result.Message);
     }
 
