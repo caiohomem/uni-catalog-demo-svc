@@ -2,7 +2,7 @@ namespace CatalogDemo.Api.Services;
 
 public sealed class PriceValidator
 {
-    public const string NegativePriceMessage = "preço não pode ser negativo";
+    public const string NegativePriceMessage = "Preco nao pode ser negativo";
 
     public PriceValidationResult Validate(decimal price)
     {
