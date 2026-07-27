@@ -17,11 +17,18 @@ app.UseHttpsRedirection();
 
 var api = app.MapGroup("/api/products");
 
-api.MapGet("/", (int? offset, int? limit, ProductCatalog catalog, ILoggerFactory loggerFactory, HttpContext httpContext) =>
+api.MapGet("/", (string? offset, string? limit, ProductCatalog catalog, ILoggerFactory loggerFactory, HttpContext httpContext) =>
 {
     try
     {
-        return Results.Ok(catalog.ListVisible(offset, limit));
+        // Bound as strings and parsed manually (rather than int?) so a
+        // non-numeric value like "abc" hits the same ArgumentOutOfRangeException
+        // + V1ErrorResponse path below, instead of failing minimal-API model
+        // binding first and returning a raw text/plain framework exception.
+        int? parsedOffset = ParseQueryInt(offset, "offset");
+        int? parsedLimit = ParseQueryInt(limit, "limit");
+
+        return Results.Ok(catalog.ListVisible(parsedOffset, parsedLimit));
     }
     catch (ArgumentOutOfRangeException ex)
     {
@@ -86,6 +93,21 @@ api.MapPost("/{id:guid}/discount", (Guid id, ApplyDiscountRequest request, Produ
 });
 
 app.Run();
+
+static int? ParseQueryInt(string? value, string paramName)
+{
+    if (string.IsNullOrEmpty(value))
+    {
+        return null;
+    }
+
+    if (!int.TryParse(value, out var parsed))
+    {
+        throw new ArgumentOutOfRangeException(paramName, value, $"{paramName} must be a valid integer.");
+    }
+
+    return parsed;
+}
 
 internal sealed record CreateProductRequest(string Name, CatalogDemo.Api.Models.Category Category, decimal Price, int StockQuantity);
 internal sealed record ApplyDiscountRequest(decimal Rate);

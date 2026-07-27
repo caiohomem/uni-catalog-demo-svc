@@ -126,7 +126,7 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var json = await response.Content.ReadFromJsonAsync<JsonElement>();
-        var get = json.GetProperty("paths").GetProperty("/api/products/").GetProperty("get");
+        var get = json.GetProperty("paths").GetProperty("/api/products").GetProperty("get");
         Assert.True(get.TryGetProperty("parameters", out _));
     }
 }
