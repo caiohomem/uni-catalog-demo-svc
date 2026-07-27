@@ -24,20 +24,29 @@ uni-catalog-demo-svc/
 | API | `src/CatalogDemo.Api` | ASP.NET Core `net10.0` | `dotnet test test/CatalogDemo.Tests` |
 | Frontend | `frontend/` | Next.js 16 + React 19 + TypeScript | `npm --prefix frontend ci` e `npm --prefix frontend run build` |
 
+Scripts npm disponíveis em `frontend/package.json`: `dev`, `build`, `start`,
+`lint`. **Não existe script `test`.** Por isso:
+
+- correcto: `npm --prefix frontend run build`
+- correcto (opcional): `npm --prefix frontend run lint`
+- **incorrecto**: `npm --prefix frontend test` / `npm test` → `Missing script: "test"`
+
 ### Instruções para o Engineering Agent (Plan / Validation Gate)
 
 O Validation Gate corre **sempre na raiz do sandbox** do repositório. Por isso:
 
-- **Nunca** uses `npm run build` ou `npm test` sem prefixo — falham com
-  `ENOENT` porque não existe `package.json` na raiz.
+- **Nunca** uses `npm run build`, `npm test` ou `npm --prefix frontend test` —
+  na raiz não há `package.json`; no frontend não há script `test`.
 - Para tarefas só de API: `dotnet test test/CatalogDemo.Tests`
   (opcionalmente `dotnet build CatalogDemo.slnx`).
 - Para tarefas de frontend (ou API+frontend):  
   `npm --prefix frontend ci` e `npm --prefix frontend run build`.
 - Para um plano que altere API e UI no mesmo repositório, declara **ambos** os
-  conjuntos de comandos em `validationCommands` (dotnet + npm `--prefix`).
+  conjuntos de comandos em `validationCommands` (dotnet + npm `--prefix` …
+  `run build`).
 - Não uses `cd frontend && …` — o gate não executa shell; só `dotnet` / `npm` /
   `npx` / `pnpm` com argumentos separados.
+- Só declares scripts npm que existam em `frontend/package.json`.
 
 ## Arquitetura
 
@@ -159,11 +168,13 @@ dotnet test test/CatalogDemo.Tests
 dotnet run --project src/CatalogDemo.Api
 ```
 
-Frontend (sempre a partir da raiz do repo, com `--prefix`, ou dentro de
+# Frontend (a partir da raiz do repo, com `--prefix`, ou dentro de
 `frontend/`):
 
 ```bash
 npm --prefix frontend ci
 npm --prefix frontend run build
+# opcional: npm --prefix frontend run lint
+# NÃO existe: npm --prefix frontend test
 npm --prefix frontend run dev
 ```
