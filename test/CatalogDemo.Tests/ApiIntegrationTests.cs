@@ -56,6 +56,45 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
+    public async Task ProductSerialization_ShouldInclude_CategoryMobile()
+    {
+        using var client = _factory.CreateClient();
+        var payload = new { name = "Phone", category = 4, price = 1200m, stockQuantity = 3 };
+
+        var postResponse = await client.PostAsJsonAsync("/api/products/", payload);
+
+        Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
+        var created = await postResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(4, created.GetProperty("category").GetInt32());
+
+        var id = created.GetProperty("id").GetGuid();
+        var getResponse = await client.GetAsync($"/api/products/{id}");
+        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
+
+        var fetched = await getResponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(4, fetched.GetProperty("category").GetInt32());
+    }
+
+    [Fact]
+    public async Task ProductToCategory_EndToEnd_Mobile()
+    {
+        using var client = _factory.CreateClient();
+        var payload = new { name = "Tablet", category = 4, price = 850m, stockQuantity = 5 };
+
+        var postResponse = await client.PostAsJsonAsync("/api/products/", payload);
+        Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
+
+        var listResponse = await client.GetAsync("/api/products/?offset=0&limit=50");
+        Assert.Equal(HttpStatusCode.OK, listResponse.StatusCode);
+
+        var json = await listResponse.Content.ReadFromJsonAsync<JsonElement>();
+        var items = json.GetProperty("items");
+        Assert.Contains(items.EnumerateArray(), item =>
+            item.GetProperty("name").GetString() == "Tablet" &&
+            item.GetProperty("category").GetInt32() == 4);
+    }
+
+    [Fact]
     public async Task GetProducts_DefaultLimitAndPaging()
     {
         using var client = _factory.CreateClient();
