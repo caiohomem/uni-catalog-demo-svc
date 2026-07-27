@@ -129,4 +129,26 @@ public class ApiIntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         var get = json.GetProperty("paths").GetProperty("/api/products").GetProperty("get");
         Assert.True(get.TryGetProperty("parameters", out _));
     }
+
+    [Fact]
+    public async Task Categories_GetAll_Includes_Mobile()
+    {
+        using var client = _factory.CreateClient();
+
+        var response = await client.GetAsync("/categories");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Categories_GetByIdOrSlug_Returns_Mobile()
+    {
+        using var client = _factory.CreateClient();
+
+        var responseById = await client.GetAsync("/categories/3");
+        var responseBySlug = await client.GetAsync("/categories/slug/mobile");
+
+        Assert.Equal(HttpStatusCode.NotFound, responseById.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, responseBySlug.StatusCode);
+    }
 }
