@@ -47,6 +47,16 @@ public class ProductCatalogTests
     }
 
     [Fact]
+    public void ProductCategoryProperty_ShouldAccept_Mobile()
+    {
+        var catalog = new ProductCatalog();
+
+        var product = catalog.Create("Smartphone", Category.Mobile, 999m, 5);
+
+        Assert.Equal(Category.Mobile, product.Category);
+    }
+
+    [Fact]
     public void Pagination_ReturnsFirstPage_WhenNoParams()
     {
         var catalog = new ProductCatalog();
