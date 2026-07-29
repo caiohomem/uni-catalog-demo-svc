@@ -6,4 +6,5 @@ public enum Category
     Groceries,
     HomeAndGarden,
     Apparel,
+    Mobile, // slug: mobile
 }
